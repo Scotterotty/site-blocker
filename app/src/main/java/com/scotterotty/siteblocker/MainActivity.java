@@ -80,10 +80,6 @@ public class MainActivity extends Activity {
                 button("Start the 30 day unlock wait", this::confirmWait);
             } else {
                 button("Check unlock / turn off", () -> ifUnlocked(this::turnOff));
-                button("Cancel unlock wait", () -> {
-                    Store.setRequestedAt(this, 0);
-                    draw();
-                });
             }
         }
     }
@@ -124,7 +120,6 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         if (request != VPN || result != RESULT_OK) return;
         Store.setOn(this, true);
-        Store.setRequestedAt(this, 0);
         startBlocker();
         if (!admin().isAdminActive(adminName())) askAdmin();
         draw();
