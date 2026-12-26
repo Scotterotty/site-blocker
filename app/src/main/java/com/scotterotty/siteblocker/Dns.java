@@ -19,11 +19,20 @@ final class Dns {
         return null;
     }
 
+    /** Secure DNS servers a browser could use to go around the filter (subdomains included). */
+    private static final Set<String> BYPASS = Set.of(
+            "dns.google", "dns.google.com", "cloudflare-dns.com", "one.one.one.one",
+            "dns.nextdns.io", "doh.cleanbrowsing.org", "doh.opendns.com", "doh.familyshield.opendns.com",
+            "dns.quad9.net", "dns9.quad9.net", "dns10.quad9.net", "dns11.quad9.net",
+            "dns.adguard.com", "dns.adguard-dns.com", "unfiltered.adguard-dns.com",
+            "doh.dns.sb", "dns.mullvad.net", "doh.mullvad.net", "freedns.controld.com",
+            "doh.xfinity.com", "dns.sb", "doh.applied-privacy.net", "public.dns.iij.jp");
+
     static boolean isBlocked(String name, Set<String> sites) {
         // Tells Firefox not to go around the phone's DNS.
         if (name.equals("use-application-dns.net")) return true;
         for (String s = name; ; s = s.substring(s.indexOf('.') + 1)) {
-            if (sites.contains(s)) return true;
+            if (sites.contains(s) || BYPASS.contains(s)) return true;
             if (s.indexOf('.') < 0) return false;
         }
     }
