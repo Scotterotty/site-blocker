@@ -41,8 +41,6 @@ public class BlockerVpnService extends VpnService {
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .setContentTitle("Site Blocker is on")
                 .build());
-        // The system can start us on its own (always-on VPN), so record that we're on.
-        if (intent != null && SERVICE_INTERFACE.equals(intent.getAction())) Store.setOn(this, true);
         if (!Store.isOn(this)) {
             shutdown();
             return START_NOT_STICKY;
