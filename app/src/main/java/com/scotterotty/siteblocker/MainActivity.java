@@ -48,6 +48,10 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         boolean on = Store.isOn(this);
         text(on ? "Protection is ON" : "Protection is OFF", 26);
+        Boolean encrypted = BlockerVpnService.encrypted;
+        if (on && encrypted != null) {
+            text(encrypted ? "Site lookups: encrypted" : "Site lookups: NOT encrypted on this network", 16);
+        }
         if (!on) {
             button("Turn on protection", this::turnOn);
         } else {

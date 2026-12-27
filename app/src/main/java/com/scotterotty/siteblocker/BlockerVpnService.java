@@ -10,15 +10,20 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructPollfd;
+import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.net.ssl.HttpsURLConnection;
 
 /**
  * Only DNS lookups go through this VPN. Everything else uses the normal connection.
@@ -28,6 +33,9 @@ public class BlockerVpnService extends VpnService {
     private static final String ADDRESS = "10.111.222.1";
     private static final String DNS = "10.111.222.2";
     private static final String[] UPSTREAM = {"1.1.1.3", "1.0.0.3"};
+
+    /** Whether the latest lookup was sent encrypted. Null until the first one. */
+    static volatile Boolean encrypted;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private volatile ParcelFileDescriptor tun;
@@ -103,7 +111,33 @@ public class BlockerVpnService extends VpnService {
         }
     }
 
+    /** Encrypted (DNS over HTTPS) first; plain DNS if a network won't allow it, so sites still load. */
     private byte[] ask(byte[] query) {
+        for (String server : UPSTREAM) {
+            try {
+                HttpsURLConnection c = (HttpsURLConnection) new URL("https://" + server + "/dns-query").openConnection();
+                c.setConnectTimeout(2000);
+                c.setReadTimeout(3000);
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/dns-message");
+                c.setRequestProperty("Accept", "application/dns-message");
+                try (OutputStream body = c.getOutputStream()) {
+                    body.write(query);
+                }
+                if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+                // Reading to the end and closing lets the connection be reused.
+                try (InputStream in = c.getInputStream()) {
+                    ByteArrayOutputStream result = new ByteArrayOutputStream();
+                    byte[] chunk = new byte[4096];
+                    for (int n; (n = in.read(chunk)) > 0; ) result.write(chunk, 0, n);
+                    encrypted = true;
+                    return result.toByteArray();
+                }
+            } catch (IOException e) {
+                // Try the next server.
+            }
+        }
+        encrypted = false;
         for (String server : UPSTREAM) {
             try (DatagramSocket socket = new DatagramSocket()) {
                 protect(socket);
