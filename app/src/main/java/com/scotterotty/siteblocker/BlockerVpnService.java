@@ -99,7 +99,19 @@ public class BlockerVpnService extends VpnService {
         byte[] query = Arrays.copyOfRange(packet, ihl + 8, packet.length);
         String name = Dns.queryName(query);
         if (name == null) return;
-        byte[] result = Dns.isBlocked(name, Store.sites(this)) ? Dns.notFound(query) : ask(query);
+        byte[] result;
+        String safe = SafeSearch.target(name);
+        if (Dns.isBlocked(name, Store.sites(this))) {
+            result = Dns.notFound(query);
+        } else if (safe != null) {
+            try {
+                result = SafeSearch.answer(query, safe, ask(SafeSearch.lookup(query, safe)));
+            } catch (IndexOutOfBoundsException e) {
+                return; // malformed question
+            }
+        } else {
+            result = ask(query);
+        }
         if (result == null) return;
         byte[] reply = Dns.reply(packet, result);
         try {
